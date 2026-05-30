@@ -1,4 +1,4 @@
-package list
+package concurrent
 
 import "github.com/unsafe-risk/golib/option"
 
@@ -32,8 +32,8 @@ type List[T any] struct {
 	len  int
 }
 
-// New creates an empty linked list.
-func New[T any]() *List[T] {
+// NewList creates an empty linked list.
+func NewList[T any]() *List[T] {
 	l := &List[T]{}
 	l.root.next = &l.root
 	l.root.prev = &l.root

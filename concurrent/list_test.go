@@ -1,9 +1,9 @@
-package list
+package concurrent
 
 import "testing"
 
 func TestListPushPop(t *testing.T) {
-	l := New[int]()
+	l := NewList[int]()
 
 	l.PushBack(1)
 	l.PushBack(2)
@@ -22,7 +22,7 @@ func TestListPushPop(t *testing.T) {
 }
 
 func TestListForEach(t *testing.T) {
-	l := New[string]()
+	l := NewList[string]()
 	l.PushBack("a")
 	l.PushBack("b")
 	l.PushBack("c")

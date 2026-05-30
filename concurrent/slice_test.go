@@ -1,4 +1,4 @@
-package slice
+package concurrent
 
 import (
 	"testing"
@@ -6,15 +6,15 @@ import (
 	"github.com/unsafe-risk/golib/option"
 )
 
-func TestOfAndLen(t *testing.T) {
-	s := Of(1, 2, 3)
+func TestSliceOfAndLen(t *testing.T) {
+	s := SliceOf(1, 2, 3)
 	if s.Len() != 3 {
 		t.Errorf("Len = %d, want 3", s.Len())
 	}
 }
 
-func TestMap(t *testing.T) {
-	s := Of(1, 2, 3)
+func TestSliceMap(t *testing.T) {
+	s := SliceOf(1, 2, 3)
 	doubled := s.Map(func(x int) int { return x * 2 })
 
 	if doubled.Len() != 3 || doubled[1] != 4 {
@@ -22,8 +22,8 @@ func TestMap(t *testing.T) {
 	}
 }
 
-func TestFilter(t *testing.T) {
-	s := Of(1, 2, 3, 4, 5)
+func TestSliceFilter(t *testing.T) {
+	s := SliceOf(1, 2, 3, 4, 5)
 	evens := s.Filter(func(x int) bool { return x%2 == 0 })
 
 	if evens.Len() != 2 || evens[0] != 2 || evens[1] != 4 {
@@ -31,8 +31,8 @@ func TestFilter(t *testing.T) {
 	}
 }
 
-func TestFind(t *testing.T) {
-	s := Of("apple", "banana", "cherry")
+func TestSliceFind(t *testing.T) {
+	s := SliceOf("apple", "banana", "cherry")
 
 	found := s.Find(func(s string) bool { return len(s) > 5 })
 	if !found.IsSome() || found.Unwrap() != "banana" {
@@ -45,8 +45,8 @@ func TestFind(t *testing.T) {
 	}
 }
 
-func TestAnyAll(t *testing.T) {
-	s := Of(1, 2, 3)
+func TestSliceAnyAll(t *testing.T) {
+	s := SliceOf(1, 2, 3)
 
 	if !s.Any(func(x int) bool { return x > 2 }) {
 		t.Error("Any should be true")
@@ -59,16 +59,16 @@ func TestAnyAll(t *testing.T) {
 	}
 }
 
-func TestReduce(t *testing.T) {
-	s := Of(1, 2, 3, 4)
+func TestSliceReduce(t *testing.T) {
+	s := SliceOf(1, 2, 3, 4)
 	sum := s.Reduce(0, func(a, b int) int { return a + b })
 	if sum != 10 {
 		t.Errorf("Reduce sum = %d, want 10", sum)
 	}
 }
 
-func TestClone(t *testing.T) {
-	original := Of(1, 2, 3)
+func TestSliceClone(t *testing.T) {
+	original := SliceOf(1, 2, 3)
 	cloned := original.Clone()
 
 	cloned[0] = 99

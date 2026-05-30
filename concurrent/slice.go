@@ -1,4 +1,4 @@
-package slice
+package concurrent
 
 import (
 	"github.com/unsafe-risk/golib/option"
@@ -8,13 +8,13 @@ import (
 // Rust-inspired methods, taking full advantage of Go 1.27+ generic methods.
 type Slice[T any] []T
 
-// Of creates a new Slice from the given elements.
-func Of[T any](items ...T) Slice[T] {
+// SliceOf creates a new Slice from the given elements.
+func SliceOf[T any](items ...T) Slice[T] {
 	return Slice[T](items)
 }
 
-// From converts a regular Go slice into a Slice.
-func From[T any](s []T) Slice[T] {
+// SliceFrom converts a regular Go slice into a Slice.
+func SliceFrom[T any](s []T) Slice[T] {
 	return Slice[T](s)
 }
 
