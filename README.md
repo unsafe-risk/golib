@@ -91,6 +91,37 @@ if errors.As(myResult.AsError(), &target) {
 
 `Result[T, error]` also implements the `error` interface when it is in the `Err` state.
 
+## Collections
+
+This library also provides some basic generic data structures that feel more Rust-like:
+
+```go
+import "github.com/unsafe-risk/golib/slice"
+import "github.com/unsafe-risk/golib/list"
+import "github.com/unsafe-risk/golib/concurrent"
+
+// Slice with fluent methods (powered by generic methods)
+nums := slice.Of(1, 2, 3, 4).
+    Filter(func(x int) bool { return x%2 == 0 }).
+    Map(func(x int) string { return "n:" + strconv.Itoa(x) })
+
+// Linked List
+l := list.New[string]()
+l.PushBack("hello")
+l.PushFront("world")
+
+// Concurrent Map & Set (backed by sync.Map)
+m := concurrent.NewMap[string, int]()
+m.Store("score", 100)
+
+set := concurrent.NewSet[int]()
+set.Add(42)
+```
+
+- `slice` — Generic slice with `Map`, `Filter`, `Reduce`, `Find`, etc.
+- `list` — Doubly linked list with `PushFront`/`PushBack`, safe iteration.
+- `concurrent` — `Map[K, V]` and `Set[T]` built on top of `sync.Map` (thread-safe).
+
 ## Design Principles
 
 - **Generic methods first** — Clean `[U any]` methods thanks to Go 1.27+
