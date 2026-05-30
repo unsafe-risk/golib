@@ -80,3 +80,37 @@ func ExampleOption_Filter() {
 	// true
 	// true
 }
+
+// ExampleOption_Match demonstrates exhaustive handling without panics.
+func ExampleOption_Match() {
+	printLen := func(o Option[string]) {
+		o.Match(
+			func(s string) { fmt.Printf("length=%d\n", len(s)) },
+			func() { fmt.Println("no value") },
+		)
+	}
+
+	printLen(Some("hello"))
+	printLen(None[string]())
+
+	// Output:
+	// length=5
+	// no value
+}
+
+// ExampleOption_Fold shows turning an Option into another type.
+func ExampleOption_Fold() {
+	toLen := func(o Option[string]) int {
+		return o.Fold(
+			func(s string) int { return len(s) },
+			func() int { return -1 },
+		)
+	}
+
+	fmt.Println(toLen(Some("Go")))
+	fmt.Println(toLen(None[string]()))
+
+	// Output:
+	// 2
+	// -1
+}

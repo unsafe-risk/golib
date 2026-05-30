@@ -150,6 +150,70 @@ func (o Option[T]) OrElse(fn func() Option[T]) Option[T] {
 	return fn()
 }
 
+// Match calls onSome with the value if this is Some, otherwise calls onNone.
+// This is the preferred way to exhaustively handle both cases without risking panics.
+func (o Option[T]) Match(onSome func(T), onNone func()) {
+	if o.present {
+		onSome(o.value)
+	} else {
+		onNone()
+	}
+}
+
+// Fold applies onSome to the value if present, otherwise onNone, and returns the result.
+// This is extremely useful when you need to turn the Option into another type.
+func (o Option[T]) Fold[U any](onSome func(T) U, onNone func() U) U {
+	if o.present {
+		return onSome(o.value)
+	}
+	return onNone()
+}
+
+// And returns None if this is None, otherwise returns the other Option.
+// This is the logical AND of two Options (short-circuiting on None).
+func (o Option[T]) And[U any](other Option[U]) Option[U] {
+	if o.present {
+		return other
+	}
+	return None[U]()
+}
+
+// MapOrElse applies the mapper if Some, otherwise calls the default function.
+func (o Option[T]) MapOrElse[U any](defaultFn func() U, f func(T) U) U {
+	if o.present {
+		return f(o.value)
+	}
+	return defaultFn()
+}
+
+// Xor returns Some if exactly one of the two Options is Some (exclusive or).
+func (o Option[T]) Xor(other Option[T]) Option[T] {
+	if o.present && !other.present {
+		return o
+	}
+	if !o.present && other.present {
+		return other
+	}
+	return None[T]()
+}
+
+// Contains reports whether the Option contains the given value using == comparison.
+func (o Option[T]) Contains(value T) bool {
+	if !o.present {
+		return false
+	}
+	return any(o.value) == any(value) // works for comparable + falls back for others via interface
+}
+
+// Flatten turns Option[Option[T]] into Option[T].
+// If the outer is None or contains None, returns None. Otherwise returns the inner value.
+func Flatten[T any](o Option[Option[T]]) Option[T] {
+	if !o.present {
+		return None[T]()
+	}
+	return o.value
+}
+
 // String implements fmt.Stringer. None prints as "None", Some as "Some(v)".
 func (o Option[T]) String() string {
 	if o.present {

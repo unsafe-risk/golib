@@ -43,3 +43,37 @@ func ExampleResult_MapErr() {
 	// true
 	// true
 }
+
+// ExampleResult_Match shows clean exhaustive handling of success vs error.
+func ExampleResult_Match() {
+	handle := func(r Result[int, error]) {
+		r.Match(
+			func(v int) { fmt.Printf("success: %d\n", v) },
+			func(e error) { fmt.Printf("error: %v\n", e) },
+		)
+	}
+
+	handle(Ok[int, error](42))
+	handle(Err[int, error](errors.New("failed")))
+
+	// Output:
+	// success: 42
+	// error: failed
+}
+
+// ExampleResult_Fold is useful when you need to reduce the Result to a single value.
+func ExampleResult_Fold() {
+	status := func(r Result[int, error]) string {
+		return r.Fold(
+			func(v int) string { return "ok" },
+			func(error) string { return "err" },
+		)
+	}
+
+	fmt.Println(status(Ok[int, error](1)))
+	fmt.Println(status(Err[int, error](errors.New("x"))))
+
+	// Output:
+	// ok
+	// err
+}

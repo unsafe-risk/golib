@@ -2,7 +2,7 @@
 
 **Rust-inspired `Option[T]` and `Result[T, E]` for modern Go (1.27+)**
 
-This library exists because Go 1.27 finally added **generic methods** — methods that can declare their own type parameters. This unlocks the ergonomic fluent style that Rust developers have enjoyed for years:
+This library brings the ergonomic, expressive style of Rust's `Option` and `Result` to Go, made possible by **Go 1.27's generic methods**. You can now write clean, chainable code that feels natural:
 
 ```go
 name := fetchUser(id).
@@ -11,16 +11,14 @@ name := fetchUser(id).
     UnwrapOr("anonymous")
 ```
 
-Before Go 1.27 this pattern either required ugly free functions or was simply impossible with nice method chaining.
-
 ## Packages
 
 - `github.com/unsafe-risk/golib/option` — `Option[T]`
 - `github.com/unsafe-risk/golib/result` — `Result[T, E]`
 
-Both are zero-dependency, focus on clarity and performance, and take full advantage of generic methods (`Map[U any]`, `AndThen[U any]`, `MapErr`, etc.).
+Zero dependencies. Designed from the ground up for Go 1.27+.
 
-## Quick Example
+## Quick Start
 
 ```go
 import (
@@ -34,44 +32,98 @@ func main() {
     doubled := opt.Map(func(x int) int { return x * 2 })
     fmt.Println(doubled.UnwrapOr(0)) // 84
 
-    // Result (with classic Go error lifting)
+    // Result with classic Go error functions
     res := result.Try(func() (int, error) {
         return strconv.Atoi("42")
     }).Map(func(i int) int { return i * 2 })
 
-    val := res.UnwrapOr(-1)
-    fmt.Println(val) // 84
+    fmt.Println(res.UnwrapOr(-1)) // 84
 }
 ```
 
+## Advanced Combinators
+
+The library includes many powerful Rust-style methods:
+
+**Control Flow**
+- `Match(onSome, onNone)` / `Match(onOk, onErr)`
+- `Fold` — transform `Option`/`Result` into another type without panics
+
+**Logical Combinators**
+- `And`, `Or`, `Xor` (Option)
+- `And`, `Or` (Result)
+
+**Transformations**
+- `MapOr`, `MapOrElse`
+- `Filter`, `Contains`
+- `Flatten` (for nested `Option[Option[T]]` or `Result[Result[T,E], E]`)
+- `Transpose` — `Result[Option[T], E]` ↔ `Option[Result[T, E]]`
+
+**Error Integration**
+- `AsError()` + `Error()` for seamless `errors.Is` / `errors.As` support
+- `ExpectErr`, `MapErr`
+
+Example using `Match` and `Transpose`:
+
+```go
+result.Match(
+    func(v int) { fmt.Println("Success:", v) },
+    func(e error) { fmt.Println("Error:", e) },
+)
+
+// Advanced conversion
+optRes := result.SomeResult(...) // Result[Option[T], E]
+transposed := result.Transpose(optRes) // Option[Result[T, E]]
+```
+
+## Error Handling with Go stdlib
+
+```go
+if errors.Is(myResult.AsError(), mySentinel) {
+    // handle specific error
+}
+
+var target *MyError
+if errors.As(myResult.AsError(), &target) {
+    // ...
+}
+```
+
+`Result[T, error]` also implements the `error` interface when it is in the `Err` state.
+
 ## Design Principles
 
-- **Generic methods first**: The API is deliberately written for Go 1.27+ so the signatures stay beautiful.
-- **Zero value is safe**: `Option[T]{}` and proper constructors are the only ways to create values.
-- **Explicit panics**: `Unwrap` / `Expect` panic with clear messages (like Rust). Use `UnwrapOr*` / `Match` for production paths.
-- **Great Go interop**: `Try`, `FromError`, `FromTuple`, JSON later, `errors.Is`/`As` friendly.
-- **Thoughtful unsafe (future)**: The org name is `unsafe-risk` for a reason. Size-optimized representations will appear behind opt-in flags with heavy testing.
+- **Generic methods first** — Clean `[U any]` methods thanks to Go 1.27+
+- **Zero value safety** — `Option[T]{}` is always `None`
+- **Explicit & predictable** — Panics on `Unwrap`/`Expect` are intentional and documented
+- **Excellent Go interop** — Plays well with `errors`, `json`, existing `(T, error)` APIs
+- **Focused scope** — Not a full FP library, but extremely strong at what it does
 
 ## Status
 
-Early but usable. Core `Option` and `Result` + the important generic method transformers (`Map`, `AndThen`/`FlatMap`, `Filter`, `MapErr`, etc.) are implemented and well tested.
+Solid foundation is complete:
+- Full `Option[T]` and `Result[T, E]` with rich method sets
+- `Match` / `Fold` and many advanced combinators (`Transpose`, `Xor`, `Flatten`, etc.)
+- Strong `errors.Is`/`As` integration
+- Comprehensive test coverage with race detection
 
-See the godoc examples in each package for more usage patterns.
+See the godoc `Example` tests in each package for more real-world usage patterns.
 
-## Why not just use `samber/mo`?
+## Why not `samber/mo`?
 
-`samber/mo` is excellent and more feature-rich. This library is intentionally smaller in scope, strictly 1.27+, and optimized around the new language capabilities + potential unsafe tricks. Choose the one that fits your taste.
+`samber/mo` is great and broader in scope. This library is more focused, strictly targets Go 1.27+, and is designed to feel as close to Rust as possible while staying idiomatic in Go. It also leaves room for future `unsafe`-based optimizations (hence the org name).
 
-## Contributing / Roadmap
+Use whichever fits your project better.
 
-See the implementation plan in the session notes (or open an issue). High-value next items:
+## Roadmap
 
-- `Match` / `Fold`
-- Full JSON (un)marshaling
-- More Option ↔ Result conversions
-- Benchmarks + comparison with raw Go and other libraries
-- (Optional) unsafe size optimizations for `Option[*T]`
+High-value upcoming work:
+
+- Full JSON marshaling/unmarshaling
+- Benchmarks + comparison against raw Go and other libraries
+- More real-world usage examples
+- (Optional) unsafe size optimizations for pointer-heavy cases
 
 ---
 
-Built with ❤️ for people who miss `?`, `map`, and `unwrap_or` in Go.
+Built with ❤️ for developers who miss `?`, `map`, `and_then`, and `transpose` in Go.

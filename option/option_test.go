@@ -1,6 +1,8 @@
 package option
 
 import (
+	"fmt"
+	"strconv"
 	"testing"
 )
 
@@ -259,4 +261,243 @@ func trim(s string) string {
 		end--
 	}
 	return s[start:end]
+}
+
+func TestMatch(t *testing.T) {
+	var captured string
+
+	Some("hello").Match(
+		func(v string) { captured = "some:" + v },
+		func() { captured = "none" },
+	)
+	if captured != "some:hello" {
+		t.Errorf("Match Some = %s; want some:hello", captured)
+	}
+
+	None[string]().Match(
+		func(v string) { captured = "some:" + v },
+		func() { captured = "none" },
+	)
+	if captured != "none" {
+		t.Errorf("Match None = %s; want none", captured)
+	}
+}
+
+func TestFold(t *testing.T) {
+	length := Some("golang").Fold(
+		func(s string) int { return len(s) },
+		func() int { return -1 },
+	)
+	if length != 6 {
+		t.Errorf("Fold Some = %d; want 6", length)
+	}
+
+	noneLen := None[string]().Fold(
+		func(s string) int { return len(s) },
+		func() int { return -1 },
+	)
+	if noneLen != -1 {
+		t.Errorf("Fold None = %d; want -1", noneLen)
+	}
+}
+
+// ============================================================
+// Advanced Conversions & Combinators Tests
+// ============================================================
+
+func TestAnd(t *testing.T) {
+	a := Some(1)
+	b := Some("hello")
+
+	// Some.And(Some) → other
+	res := a.And(b)
+	if !res.IsSome() || res.Unwrap() != "hello" {
+		t.Error("Some.And(Some) should return the other")
+	}
+
+	// Some.And(None) → None
+	res = a.And(None[string]())
+	if res.IsSome() {
+		t.Error("Some.And(None) should be None")
+	}
+
+	// None.And(any) → None
+	res = None[int]().And(b)
+	if res.IsSome() {
+		t.Error("None.And should be None")
+	}
+}
+
+func TestMapOrElse(t *testing.T) {
+	calledDefault := false
+	defaultFn := func() string {
+		calledDefault = true
+		return "default"
+	}
+
+	got := Some(42).MapOrElse(defaultFn, func(x int) string { return "val:" + strconv.Itoa(x) })
+	if got != "val:42" || calledDefault {
+		t.Error("MapOrElse on Some should call mapper, not default")
+	}
+
+	calledDefault = false
+	got = None[int]().MapOrElse(defaultFn, func(x int) string { return "never" })
+	if got != "default" || !calledDefault {
+		t.Error("MapOrElse on None should call defaultFn")
+	}
+}
+
+func TestXor(t *testing.T) {
+	tests := []struct {
+		a, b     Option[int]
+		wantSome bool
+		wantVal  int
+	}{
+		{Some(1), None[int](), true, 1},
+		{None[int](), Some(2), true, 2},
+		{Some(1), Some(2), false, 0},
+		{None[int](), None[int](), false, 0},
+	}
+
+	for i, tc := range tests {
+		got := tc.a.Xor(tc.b)
+		if got.IsSome() != tc.wantSome {
+			t.Errorf("case %d: Xor IsSome = %v, want %v", i, got.IsSome(), tc.wantSome)
+			continue
+		}
+		if tc.wantSome && got.Unwrap() != tc.wantVal {
+			t.Errorf("case %d: Xor value = %d, want %d", i, got.Unwrap(), tc.wantVal)
+		}
+	}
+}
+
+func TestContains(t *testing.T) {
+	if !Some(42).Contains(42) {
+		t.Error("Contains should return true for equal value")
+	}
+	if Some(42).Contains(43) {
+		t.Error("Contains should return false for different value")
+	}
+	if None[int]().Contains(42) {
+		t.Error("None.Contains should always be false")
+	}
+
+	// struct comparison
+	type point struct{ X, Y int }
+	p := point{1, 2}
+	if !Some(p).Contains(point{1, 2}) {
+		t.Error("Contains should work with structs using ==")
+	}
+}
+
+func TestFlatten(t *testing.T) {
+	inner := Some(99)
+	double := Some(inner)
+	flat := Flatten(double)
+	if !flat.IsSome() || flat.Unwrap() != 99 {
+		t.Error("Flatten(Some(Some(x))) should give Some(x)")
+	}
+
+	flat = Flatten(Some(None[int]()))
+	if flat.IsSome() {
+		t.Error("Flatten(Some(None)) should give None")
+	}
+
+	flat = Flatten(None[Option[int]]())
+	if flat.IsSome() {
+		t.Error("Flatten(None) should give None")
+	}
+}
+
+// ============================================================
+// Stress & Edge Case Tests
+// ============================================================
+
+func TestZeroValues(t *testing.T) {
+	// int zero
+	var z Option[int]
+	if z.IsSome() {
+		t.Error("zero Option[int] should be None")
+	}
+
+	// string zero is still valid value
+	s := Some("")
+	if !s.IsSome() || s.Unwrap() != "" {
+		t.Error("Some(\"\") should be Some")
+	}
+
+	// pointer
+	var p Option[*int]
+	if p.IsSome() {
+		t.Error("zero Option[*int] should be None")
+	}
+}
+
+func TestLargeStruct(t *testing.T) {
+	type big struct {
+		A [1024]byte
+		B string
+		C int
+	}
+
+	b := big{B: "large", C: 777}
+	o := Some(b)
+
+	mapped := o.Map(func(x big) string { return x.B })
+	if mapped.Unwrap() != "large" {
+		t.Error("large struct map failed")
+	}
+}
+
+func TestInterfaceValues(t *testing.T) {
+	var i interface{} = 123
+	o := Some(i)
+
+	got := o.Map(func(x interface{}) int {
+		return x.(int) * 2
+	})
+	if got.Unwrap() != 246 {
+		t.Error("interface{} handling in Map failed")
+	}
+}
+
+func TestChainedAdvanced(t *testing.T) {
+	// Complex realistic pipeline using new methods
+	result := Some(10).
+		Filter(func(x int) bool { return x > 5 }).
+		MapOrElse(
+			func() int { return -1 },
+			func(x int) int { return x * 3 },
+		)
+
+	if result != 30 {
+		t.Errorf("chained advanced pipeline = %d; want 30", result)
+	}
+}
+
+func TestPanicMessages(t *testing.T) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected panic")
+		}
+		msg := fmt.Sprintf("%v", r)
+		if !contains(msg, "Unwrap called on None") {
+			t.Errorf("unexpected panic message: %s", msg)
+		}
+	}()
+	None[int]().Unwrap()
+}
+
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(s) > 0 && containsHelper(s, substr))
+}
+
+func containsHelper(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }

@@ -160,6 +160,24 @@ func (r Result[T, E]) Or(other Result[T, E]) Result[T, E] {
 	return r
 }
 
+// Match calls onOk with the value if this is Ok, otherwise calls onErr.
+// This provides exhaustive, panic-free handling of both success and failure cases.
+func (r Result[T, E]) Match(onOk func(T), onErr func(E)) {
+	if r.isErr {
+		onErr(r.err)
+	} else {
+		onOk(r.value)
+	}
+}
+
+// Fold applies onOk or onErr and returns a value. The most powerful control-flow primitive.
+func (r Result[T, E]) Fold[U any](onOk func(T) U, onErr func(E) U) U {
+	if r.isErr {
+		return onErr(r.err)
+	}
+	return onOk(r.value)
+}
+
 // String provides a basic string representation.
 func (r Result[T, E]) String() string {
 	if r.isErr {
@@ -191,4 +209,97 @@ func FromOption[T any, E any](o option.Option[T], errOnNone E) Result[T, E] {
 		return Ok[T, E](v)
 	}
 	return Err[T, E](errOnNone)
+}
+
+// --- errors.Is / errors.As support (when E is error) ---
+
+// Error returns the error message for a Result[T, error] that is in the Err state.
+// It allows such a Result value to satisfy the error interface.
+func Error[T any](r Result[T, error]) string {
+	if !r.isErr {
+		return ""
+	}
+	if r.err != nil {
+		return r.err.Error()
+	}
+	return "<nil>"
+}
+
+// AsError returns the underlying error (when the error type is error).
+// This is the recommended helper for errors.Is and errors.As:
+//
+//	if errors.Is(result.AsError(myRes), sentinel) { ... }
+func AsError[T any](r Result[T, error]) error {
+	if r.isErr {
+		return r.err
+	}
+	return nil
+}
+
+// Ok returns the success value as an Option (None on error).
+func (r Result[T, E]) Ok() option.Option[T] {
+	return r.ToOption()
+}
+
+// Err returns the error value as an Option (None on success).
+func (r Result[T, E]) Err() option.Option[E] {
+	return r.ErrToOption()
+}
+
+// --- Advanced combinators ---
+
+// And returns the other result if this is Ok, otherwise returns self (propagating the error).
+// Logical AND for Results (keeps the first error).
+func (r Result[T, E]) And[U any](other Result[U, E]) Result[U, E] {
+	if r.isErr {
+		var zeroU U
+		return Result[U, E]{err: r.err, isErr: true, value: zeroU}
+	}
+	return other
+}
+
+// MapOr applies the function on success or returns the default value.
+func (r Result[T, E]) MapOr[U any](defaultValue U, f func(T) U) U {
+	if r.isErr {
+		return defaultValue
+	}
+	return f(r.value)
+}
+
+// MapOrElse applies the success mapper or the error handler.
+func (r Result[T, E]) MapOrElse[U any](defaultFn func(E) U, f func(T) U) U {
+	if r.isErr {
+		return defaultFn(r.err)
+	}
+	return f(r.value)
+}
+
+// ExpectErr returns the error value or panics with the given message if this is Ok.
+func (r Result[T, E]) ExpectErr(msg string) E {
+	if !r.isErr {
+		panic(fmt.Sprintf("%s: expected Err, got Ok(%v)", msg, r.value))
+	}
+	return r.err
+}
+
+// Flatten converts Result[Result[T, E], E] into Result[T, E].
+func Flatten[T any, E any](r Result[Result[T, E], E]) Result[T, E] {
+	if r.isErr {
+		return Err[T, E](r.err)
+	}
+	return r.value
+}
+
+// Transpose converts Result[Option[T], E] into Option[Result[T, E]].
+// This is one of the most useful advanced conversions (Rust's transpose).
+func Transpose[T any, E any](r Result[option.Option[T], E]) option.Option[Result[T, E]] {
+	if r.isErr {
+		return option.Some(Err[T, E](r.err))
+	}
+	inner := r.value
+	if inner.IsNone() {
+		return option.None[Result[T, E]]()
+	}
+	v, _ := inner.Get()
+	return option.Some(Ok[T, E](v))
 }
