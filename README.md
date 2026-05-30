@@ -1,14 +1,13 @@
 # golib
 
-**Rust-inspired `Option[T]` and `Result[T, E]` for modern Go (1.27+)**
+**Modern generic utilities and collections for Go (1.27+)**
 
-This library brings the ergonomic, expressive style of Rust's `Option` and `Result` to Go, made possible by **Go 1.27's generic methods**. You can now write clean, chainable code that feels natural:
+This library provides practical, ergonomic generic types and collections that take full advantage of **Go 1.27's generic methods**. It includes `Option`, `Result`, and various collection types with clean, chainable APIs.
 
 ```go
-name := fetchUser(id).
-    Filter(func(u User) bool { return u.Active }).
-    Map(func(u User) string { return u.Name }).
-    UnwrapOr("anonymous")
+nums := concurrent.SliceOf(1, 2, 3, 4, 5).
+    Filter(func(x int) bool { return x > 2 }).
+    Map(func(x int) string { return fmt.Sprintf("#%d", x) })
 ```
 
 ## Packages
@@ -25,26 +24,33 @@ Zero dependencies. Designed from the ground up for Go 1.27+.
 import (
     "github.com/unsafe-risk/golib/option"
     "github.com/unsafe-risk/golib/result"
+    "github.com/unsafe-risk/golib/concurrent"
 )
 
 func main() {
-    // Option
+    // Option & Result
     opt := option.Some(42)
     doubled := opt.Map(func(x int) int { return x * 2 })
     fmt.Println(doubled.UnwrapOr(0)) // 84
 
-    // Result with classic Go error functions
     res := result.Try(func() (int, error) {
         return strconv.Atoi("42")
     }).Map(func(i int) int { return i * 2 })
+    fmt.Println(res.UnwrapOr(-1))
 
-    fmt.Println(res.UnwrapOr(-1)) // 84
+    // Collections
+    nums := concurrent.SliceOf(1, 2, 3, 4, 5).
+        Filter(func(x int) bool { return x > 2 }).
+        Map(func(x int) string { return fmt.Sprintf("#%d", x) })
+
+    m := concurrent.NewMap[string, int]()
+    m.Store("score", 100)
 }
 ```
 
 ## Advanced Combinators
 
-The library includes many powerful Rust-style methods:
+The library provides many powerful functional-style methods across its types:
 
 **Control Flow**
 - `Match(onSome, onNone)` / `Match(onOk, onErr)`
@@ -132,7 +138,7 @@ s.Contains(42) // true
 ## Design Principles
 
 - **Generic methods first** — Clean `[U any]` methods thanks to Go 1.27+
-- **Zero value safety** — `Option[T]{}` is always `None`
+- **Zero value safety** — Types like `Option[T]` have predictable zero-value behavior
 - **Explicit & predictable** — Panics on `Unwrap`/`Expect` are intentional and documented
 - **Excellent Go interop** — Plays well with `errors`, `json`, existing `(T, error)` APIs
 - **Focused scope** — Not a full FP library, but extremely strong at what it does
@@ -140,16 +146,15 @@ s.Contains(42) // true
 ## Status
 
 Solid foundation is complete:
-- Full `Option[T]` and `Result[T, E]` with rich method sets (`Match`, `Fold`, `Transpose`, etc.)
-- Strong `errors.Is`/`As` integration
-- `Slice[T]`, `List[T]`, concurrent `Map` and `Set` under the `concurrent` package
-- Comprehensive test coverage with race detection
+- `Option[T]` and `Result[T, E]` with rich functional methods
+- `Slice[T]`, `List[T]`, concurrent `Map[K, V]`, and `Set[T]` under the `concurrent` package
+- Strong `errors.Is`/`As` support and comprehensive test coverage with race detection
 
 See the godoc `Example` tests in each package for more real-world usage patterns.
 
 ## Why not `samber/mo`?
 
-`samber/mo` is great and broader in scope. This library is more focused, strictly targets Go 1.27+, and is designed to feel as close to Rust as possible while staying idiomatic in Go. It also leaves room for future `unsafe`-based optimizations (hence the org name).
+`samber/mo` is great and broader in scope. This library is more focused, strictly targets Go 1.27+, and emphasizes practical, idiomatic Go APIs built on top of modern generics. It also leaves room for future `unsafe`-based optimizations (hence the org name).
 
 Use whichever fits your project better.
 
