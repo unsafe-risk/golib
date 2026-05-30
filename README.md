@@ -90,7 +90,7 @@ if errors.As(myResult.AsError(), &target) {
 
 ## Data Structures
 
-In addition to `Option` and `Result`, this library provides a small set of generic data structures:
+In addition to `Option` and `Result`, this library provides a small set of generic data structures with rich functional operations (powered by Go 1.27+ generic methods):
 
 ```go
 import "github.com/unsafe-risk/golib/concurrent"
@@ -99,6 +99,8 @@ import "github.com/unsafe-risk/golib/concurrent"
 nums := concurrent.SliceOf(1, 2, 3, 4, 5).
     Filter(func(x int) bool { return x > 2 }).
     Map(func(x int) string { return fmt.Sprintf("#%d", x) })
+
+evens, odds := nums.Partition(func(x int) bool { return x%2 == 0 })
 
 // Doubly linked list
 l := concurrent.NewList[string]()
@@ -116,10 +118,16 @@ s.Contains(42) // true
 
 ### What's inside `concurrent`
 
-- `Slice[T]` — Rich generic slice with `Map`, `Filter`, `Reduce`, `Find`, `Any`, `All`, etc.
-- `List[T]` — Doubly linked list with `PushFront`/`PushBack`, `Pop*`, and safe iteration.
-- `Map[K comparable, V any]` — Generic concurrent map based on `sync.Map`.
-- `Set[T comparable]` — Generic concurrent set based on `sync.Map`.
+- **`Slice[T]`** — Rich generic slice powered by Go 1.27+ generic methods.
+  - Functional: `Map`, `Filter`, `Reduce`, `Find`, `Any`, `All`, `Partition`, `GroupBy`
+  - Sorting: `Sort(less func(a, b T) bool)`
+- **`List[T]`** — Doubly linked list.
+  - Basic: `PushFront`/`PushBack`, `Pop*`, `ForEach`, `Clear`
+  - Functional: `Map`, `Filter`, `Reduce`, `Find`, `Any`, `All`, `Partition`, `GroupBy`
+- **`Map[K comparable, V any]`** — Generic concurrent map based on `sync.Map`.
+  - Thread-safe operations + `MapValues`, `Filter`, `ForEach`, `Keys`, `Values`
+- **`Set[T comparable]`** — Generic concurrent set based on `sync.Map`.
+  - Thread-safe operations + `Filter`, `Map`, `Partition`, `ForEach`
 
 ## Design Principles
 

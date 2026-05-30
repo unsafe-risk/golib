@@ -52,3 +52,50 @@ func (s *Set[T]) Clear() {
 		return true
 	})
 }
+
+// ForEach executes the function for every element in the set.
+func (s *Set[T]) ForEach(f func(v T)) {
+	s.m.Range(func(key, _ any) bool {
+		f(key.(T))
+		return true
+	})
+}
+
+// Filter creates a new Set containing only the elements that satisfy the predicate.
+func (s *Set[T]) Filter(pred func(T) bool) *Set[T] {
+	result := NewSet[T]()
+	s.m.Range(func(key, _ any) bool {
+		v := key.(T)
+		if pred(v) {
+			result.Add(v)
+		}
+		return true
+	})
+	return result
+}
+
+// Map creates a new Set by applying the function to every element.
+func (s *Set[T]) Map[U comparable](f func(T) U) *Set[U] {
+	result := NewSet[U]()
+	s.m.Range(func(key, _ any) bool {
+		result.Add(f(key.(T)))
+		return true
+	})
+	return result
+}
+
+// Partition splits the set into two new sets based on the predicate.
+func (s *Set[T]) Partition(pred func(T) bool) (*Set[T], *Set[T]) {
+	yes := NewSet[T]()
+	no := NewSet[T]()
+	s.m.Range(func(key, _ any) bool {
+		v := key.(T)
+		if pred(v) {
+			yes.Add(v)
+		} else {
+			no.Add(v)
+		}
+		return true
+	})
+	return yes, no
+}

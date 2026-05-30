@@ -57,3 +57,57 @@ func (m *Map[K, V]) Len() int {
 	})
 	return count
 }
+
+// ForEach executes the function for every key-value pair.
+func (m *Map[K, V]) ForEach(f func(key K, value V)) {
+	m.m.Range(func(k, v any) bool {
+		f(k.(K), v.(V))
+		return true
+	})
+}
+
+// MapValues creates a new Map by applying the function to every value (keys stay the same).
+func (m *Map[K, V]) MapValues[U any](f func(V) U) *Map[K, U] {
+	result := NewMap[K, U]()
+	m.m.Range(func(k, v any) bool {
+		key := k.(K)
+		val := v.(V)
+		result.Store(key, f(val))
+		return true
+	})
+	return result
+}
+
+// Filter creates a new Map containing only the entries that satisfy the predicate.
+func (m *Map[K, V]) Filter(pred func(key K, value V) bool) *Map[K, V] {
+	result := NewMap[K, V]()
+	m.m.Range(func(k, v any) bool {
+		key := k.(K)
+		val := v.(V)
+		if pred(key, val) {
+			result.Store(key, val)
+		}
+		return true
+	})
+	return result
+}
+
+// Keys returns all keys as a Slice.
+func (m *Map[K, V]) Keys() Slice[K] {
+	var keys Slice[K]
+	m.m.Range(func(k, _ any) bool {
+		keys = append(keys, k.(K))
+		return true
+	})
+	return keys
+}
+
+// Values returns all values as a Slice.
+func (m *Map[K, V]) Values() Slice[V] {
+	var values Slice[V]
+	m.m.Range(func(_, v any) bool {
+		values = append(values, v.(V))
+		return true
+	})
+	return values
+}

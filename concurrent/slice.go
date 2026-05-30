@@ -1,6 +1,8 @@
 package concurrent
 
 import (
+	"sort"
+
 	"github.com/unsafe-risk/golib/option"
 )
 
@@ -125,4 +127,39 @@ func (s Slice[T]) Clone() Slice[T] {
 	result := make(Slice[T], len(s))
 	copy(result, s)
 	return result
+}
+
+// Sort returns a new Slice sorted according to the less function.
+func (s Slice[T]) Sort(less func(a, b T) bool) Slice[T] {
+	result := s.Clone()
+	sort.Slice(result, func(i, j int) bool {
+		return less(result[i], result[j])
+	})
+	return result
+}
+
+// Partition splits the elements into two slices:
+// the first contains elements for which pred returns true,
+// the second contains the rest.
+func (s Slice[T]) Partition(pred func(T) bool) (Slice[T], Slice[T]) {
+	var yes, no Slice[T]
+	for _, v := range s {
+		if pred(v) {
+			yes = append(yes, v)
+		} else {
+			no = append(no, v)
+		}
+	}
+	return yes, no
+}
+
+// GroupBy groups the elements by the key returned from keyFunc.
+// It returns a regular map (not concurrent) because grouping is usually a one-time operation.
+func GroupBy[T any, K comparable](s Slice[T], keyFunc func(T) K) map[K]Slice[T] {
+	groups := make(map[K]Slice[T])
+	for _, v := range s {
+		k := keyFunc(v)
+		groups[k] = append(groups[k], v)
+	}
+	return groups
 }

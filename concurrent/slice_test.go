@@ -77,3 +77,31 @@ func TestSliceClone(t *testing.T) {
 		t.Error("Clone should be independent")
 	}
 }
+
+func TestSliceSort(t *testing.T) {
+	s := SliceOf(3, 1, 2)
+	sorted := s.Sort(func(a, b int) bool { return a < b })
+
+	if sorted[0] != 1 || sorted[1] != 2 || sorted[2] != 3 {
+		t.Errorf("Sort result = %v", sorted)
+	}
+}
+
+func TestSlicePartition(t *testing.T) {
+	s := SliceOf(1, 2, 3, 4, 5)
+	evens, odds := s.Partition(func(x int) bool { return x%2 == 0 })
+
+	if len(evens) != 2 || len(odds) != 3 {
+		t.Errorf("Partition lengths = %d, %d", len(evens), len(odds))
+	}
+}
+
+func TestGroupBy(t *testing.T) {
+	s := SliceOf("apple", "apricot", "banana", "blueberry")
+
+	groups := GroupBy(s, func(s string) rune { return []rune(s)[0] })
+
+	if len(groups['a']) != 2 || len(groups['b']) != 2 {
+		t.Errorf("GroupBy result = %v", groups)
+	}
+}

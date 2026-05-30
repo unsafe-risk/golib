@@ -137,3 +137,98 @@ func (l *List[T]) ForEach(f func(T)) {
 		f(e.Value)
 	}
 }
+
+// Map creates a new List by applying the function to every element.
+func (l *List[T]) Map[U any](f func(T) U) *List[U] {
+	result := NewList[U]()
+	for e := l.root.next; e != &l.root; e = e.next {
+		result.PushBack(f(e.Value))
+	}
+	return result
+}
+
+// Filter creates a new List containing only elements that satisfy the predicate.
+func (l *List[T]) Filter(pred func(T) bool) *List[T] {
+	result := NewList[T]()
+	for e := l.root.next; e != &l.root; e = e.next {
+		if pred(e.Value) {
+			result.PushBack(e.Value)
+		}
+	}
+	return result
+}
+
+// Find returns the first element that satisfies the predicate.
+func (l *List[T]) Find(pred func(T) bool) option.Option[T] {
+	for e := l.root.next; e != &l.root; e = e.next {
+		if pred(e.Value) {
+			return option.Some(e.Value)
+		}
+	}
+	return option.None[T]()
+}
+
+// Any reports whether at least one element satisfies the predicate.
+func (l *List[T]) Any(pred func(T) bool) bool {
+	for e := l.root.next; e != &l.root; e = e.next {
+		if pred(e.Value) {
+			return true
+		}
+	}
+	return false
+}
+
+// All reports whether every element satisfies the predicate.
+func (l *List[T]) All(pred func(T) bool) bool {
+	for e := l.root.next; e != &l.root; e = e.next {
+		if !pred(e.Value) {
+			return false
+		}
+	}
+	return true
+}
+
+// Reduce reduces the list to a single value using the accumulator function.
+func (l *List[T]) Reduce(init T, f func(acc, current T) T) T {
+	acc := init
+	for e := l.root.next; e != &l.root; e = e.next {
+		acc = f(acc, e.Value)
+	}
+	return acc
+}
+
+// ToSlice converts the linked list to a Slice.
+func (l *List[T]) ToSlice() Slice[T] {
+	result := make(Slice[T], 0, l.len)
+	for e := l.root.next; e != &l.root; e = e.next {
+		result = append(result, e.Value)
+	}
+	return result
+}
+
+// Partition splits the list into two lists based on the predicate.
+func (l *List[T]) Partition(pred func(T) bool) (*List[T], *List[T]) {
+	yes := NewList[T]()
+	no := NewList[T]()
+	for e := l.root.next; e != &l.root; e = e.next {
+		if pred(e.Value) {
+			yes.PushBack(e.Value)
+		} else {
+			no.PushBack(e.Value)
+		}
+	}
+	return yes, no
+}
+
+// GroupBy groups the elements of the list by the key returned from keyFunc.
+func GroupByList[T any, K comparable](l *List[T], keyFunc func(T) K) map[K]*List[T] {
+	groups := make(map[K]*List[T])
+	for e := l.root.next; e != &l.root; e = e.next {
+		k := keyFunc(e.Value)
+		if _, ok := groups[k]; !ok {
+			groups[k] = NewList[T]()
+		}
+		groups[k].PushBack(e.Value)
+	}
+	return groups
+}
