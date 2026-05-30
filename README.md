@@ -15,6 +15,7 @@ name := fetchUser(id).
 
 - `github.com/unsafe-risk/golib/option` — `Option[T]`
 - `github.com/unsafe-risk/golib/result` — `Result[T, E]`
+- `github.com/unsafe-risk/golib/concurrent` — `Slice[T]`, `List[T]`, concurrent `Map` and `Set`
 
 Zero dependencies. Designed from the ground up for Go 1.27+.
 
@@ -63,17 +64,13 @@ The library includes many powerful Rust-style methods:
 - `AsError()` + `Error()` for seamless `errors.Is` / `errors.As` support
 - `ExpectErr`, `MapErr`
 
-Example using `Match` and `Transpose`:
+Example using `Match`:
 
 ```go
-result.Match(
+res.Match(
     func(v int) { fmt.Println("Success:", v) },
     func(e error) { fmt.Println("Error:", e) },
 )
-
-// Advanced conversion
-optRes := result.SomeResult(...) // Result[Option[T], E]
-transposed := result.Transpose(optRes) // Option[Result[T, E]]
 ```
 
 ## Error Handling with Go stdlib
@@ -91,36 +88,38 @@ if errors.As(myResult.AsError(), &target) {
 
 `Result[T, error]` also implements the `error` interface when it is in the `Err` state.
 
-## Collections
+## Data Structures
 
-This library also provides some basic generic data structures that feel more Rust-like:
+In addition to `Option` and `Result`, this library provides a small set of generic data structures:
 
 ```go
 import "github.com/unsafe-risk/golib/concurrent"
 
-// Slice with fluent methods (powered by generic methods)
-nums := concurrent.SliceOf(1, 2, 3, 4).
-    Filter(func(x int) bool { return x%2 == 0 }).
-    Map(func(x int) string { return "n:" + strconv.Itoa(x) })
+// Fluent slice operations (powered by Go 1.27+ generic methods)
+nums := concurrent.SliceOf(1, 2, 3, 4, 5).
+    Filter(func(x int) bool { return x > 2 }).
+    Map(func(x int) string { return fmt.Sprintf("#%d", x) })
 
-// Linked List
+// Doubly linked list
 l := concurrent.NewList[string]()
 l.PushBack("hello")
 l.PushFront("world")
 
-// Concurrent Map & Set (backed by sync.Map)
+// Thread-safe Map and Set (backed by sync.Map)
 m := concurrent.NewMap[string, int]()
 m.Store("score", 100)
 
-set := concurrent.NewSet[int]()
-set.Add(42)
+s := concurrent.NewSet[int]()
+s.Add(42)
+s.Contains(42) // true
 ```
 
-All data structures now live under a single `concurrent` package for simplicity:
+### What's inside `concurrent`
 
-- `Slice[T]` — Generic slice with `Map`, `Filter`, `Reduce`, `Find`, etc. (use `concurrent.SliceOf`)
-- `List[T]` — Doubly linked list with `PushFront`/`PushBack` (use `concurrent.NewList`)
-- `Map[K, V]` / `Set[T]` — Concurrent map and set built on top of `sync.Map` (thread-safe)
+- `Slice[T]` — Rich generic slice with `Map`, `Filter`, `Reduce`, `Find`, `Any`, `All`, etc.
+- `List[T]` — Doubly linked list with `PushFront`/`PushBack`, `Pop*`, and safe iteration.
+- `Map[K comparable, V any]` — Generic concurrent map based on `sync.Map`.
+- `Set[T comparable]` — Generic concurrent set based on `sync.Map`.
 
 ## Design Principles
 
@@ -133,9 +132,9 @@ All data structures now live under a single `concurrent` package for simplicity:
 ## Status
 
 Solid foundation is complete:
-- Full `Option[T]` and `Result[T, E]` with rich method sets
-- `Match` / `Fold` and many advanced combinators (`Transpose`, `Xor`, `Flatten`, etc.)
+- Full `Option[T]` and `Result[T, E]` with rich method sets (`Match`, `Fold`, `Transpose`, etc.)
 - Strong `errors.Is`/`As` integration
+- `Slice[T]`, `List[T]`, concurrent `Map` and `Set` under the `concurrent` package
 - Comprehensive test coverage with race detection
 
 See the godoc `Example` tests in each package for more real-world usage patterns.
