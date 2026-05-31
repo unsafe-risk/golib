@@ -1,9 +1,10 @@
-// Package result provides a Rust-inspired Result[T, E] type.
+// Package result provides Result[T], a type that represents either a successful value or an error.
 //
-// Like Rust's Result, it represents either success (Ok) containing a value of type T,
-// or failure (Err) containing an error of type E (commonly, but not limited to, error).
+// This follows Go conventions by fixing the error side to the built-in error interface.
 //
-// Generic methods (Go 1.27+) enable very ergonomic chaining:
+// For a general two-variant sum type, see the either package.
+//
+// Generic methods (Go 1.27+) enable clean chaining:
 //
 //	res := Try(doWork).
 //	    Map(process).
@@ -17,68 +18,65 @@ import (
 )
 
 // Result represents the result of an operation that can fail.
-// Zero value is not intended to be used directly; prefer Ok / Err constructors.
-type Result[T any, E any] struct {
+// The error side is fixed to the built-in error interface, following Go conventions.
+//
+// For a general two-variant type (not tied to error), see the either package.
+type Result[T any] struct {
 	value T
-	err   E
+	err   error
 	isErr bool
 }
 
 // Ok creates a successful Result.
-func Ok[T any, E any](value T) Result[T, E] {
-	return Result[T, E]{value: value, isErr: false}
+func Ok[T any](value T) Result[T] {
+	return Result[T]{value: value, isErr: false}
 }
 
 // Err creates a failed Result.
-func Err[T any, E any](err E) Result[T, E] {
-	return Result[T, E]{err: err, isErr: true}
+func Err[T any](err error) Result[T] {
+	return Result[T]{err: err, isErr: true}
 }
 
-// Errf is a convenience for creating an error result with fmt.Errorf semantics
-// when E is error. For other E types, use Err directly.
-func Errf[T any](format string, a ...any) Result[T, error] {
-	return Err[T, error](fmt.Errorf(format, a...))
+// Errf is a convenience for creating an error result using fmt.Errorf.
+func Errf[T any](format string, a ...any) Result[T] {
+	return Err[T](fmt.Errorf(format, a...))
 }
 
 // Try runs the given function and captures its (value, error) return as a Result.
-// This is the most common way to lift existing Go error-returning functions.
-func Try[T any](f func() (T, error)) Result[T, error] {
+func Try[T any](f func() (T, error)) Result[T] {
 	v, err := f()
 	if err != nil {
-		return Err[T, error](err)
+		return Err[T](err)
 	}
-	return Ok[T, error](v)
+	return Ok(v)
 }
 
 // FromError converts a classic Go (value, error) pair into a Result.
-func FromError[T any](value T, err error) Result[T, error] {
+func FromError[T any](value T, err error) Result[T] {
 	if err != nil {
-		return Err[T, error](err)
+		return Err[T](err)
 	}
-	return Ok[T, error](value)
+	return Ok(value)
 }
 
 // IsOk reports whether the result is successful.
-func (r Result[T, E]) IsOk() bool { return !r.isErr }
+func (r Result[T]) IsOk() bool { return !r.isErr }
 
 // IsErr reports whether the result is an error.
-func (r Result[T, E]) IsErr() bool { return r.isErr }
+func (r Result[T]) IsErr() bool { return r.isErr }
 
-// Get returns the value and error (Go idiom style).
-// If the result is Ok, the second return is the zero value of E.
-func (r Result[T, E]) Get() (T, E) {
+// Get returns the value and error in Go idiom style.
+func (r Result[T]) Get() (T, error) {
 	if r.isErr {
-		var zeroE E
-		return r.value, zeroE // value may be zero or partial; caller should check
+		return r.value, r.err
 	}
-	var zeroE E
-	return r.value, zeroE
+	return r.value, nil
 }
 
 // Unwrap returns the successful value.
 //
-// Panics if the result is an error. Use UnwrapOr / Expect / Match for safer handling.
-func (r Result[T, E]) Unwrap() T {
+// Panics if the result is an error.
+func (r Result[T]) Unwrap() T {
 	if r.isErr {
 		panic(fmt.Sprintf("result: Unwrap called on Err(%v)", r.err))
 	}
@@ -88,7 +86,7 @@ func (r Result[T, E]) Unwrap() T {
 // UnwrapErr returns the error value.
 //
 // Panics if the result is Ok.
-func (r Result[T, E]) UnwrapErr() E {
+func (r Result[T]) UnwrapErr() error {
 	if !r.isErr {
 		panic("result: UnwrapErr called on Ok")
 	}
@@ -96,15 +94,15 @@ func (r Result[T, E]) UnwrapErr() E {
 }
 
 // Expect is like Unwrap but panics with a custom message on error.
-func (r Result[T, E]) Expect(msg string) T {
+func (r Result[T]) Expect(msg string) T {
 	if r.isErr {
 		panic(fmt.Sprintf("%s: %v", msg, r.err))
 	}
 	return r.value
 }
 
-// UnwrapOr returns the value or the provided default (ignores the error).
-func (r Result[T, E]) UnwrapOr(defaultValue T) T {
+// UnwrapOr returns the value or the provided default.
+func (r Result[T]) UnwrapOr(defaultValue T) T {
 	if r.isErr {
 		return defaultValue
 	}
@@ -112,57 +110,54 @@ func (r Result[T, E]) UnwrapOr(defaultValue T) T {
 }
 
 // UnwrapOrElse returns the value or computes a default using the error.
-func (r Result[T, E]) UnwrapOrElse(fn func(E) T) T {
+func (r Result[T]) UnwrapOrElse(fn func(error) T) T {
 	if r.isErr {
 		return fn(r.err)
 	}
 	return r.value
 }
 
-// Map applies a function to the successful value, producing a new Result
-// with a potentially different success type. Errors are passed through unchanged.
-func (r Result[T, E]) Map[U any](f func(T) U) Result[U, E] {
+// Map applies a function to the successful value.
+func (r Result[T]) Map[U any](f func(T) U) Result[U] {
 	if r.isErr {
 		var zeroU U
-		return Result[U, E]{err: r.err, isErr: true, value: zeroU}
+		return Result[U]{err: r.err, isErr: true, value: zeroU}
 	}
-	return Ok[U, E](f(r.value))
+	return Ok(f(r.value))
 }
 
-// MapErr transforms the error value while keeping a successful result unchanged.
-// Extremely useful with generic methods.
-func (r Result[T, E]) MapErr[F any](f func(E) F) Result[T, F] {
+// MapErr transforms the error.
+func (r Result[T]) MapErr(f func(error) error) Result[T] {
 	if r.isErr {
-		return Err[T, F](f(r.err))
+		return Err[T](f(r.err))
 	}
-	return Ok[T, F](r.value)
+	return r
 }
 
-// AndThen (flat map / bind) chains operations that can also fail.
-func (r Result[T, E]) AndThen[U any](f func(T) Result[U, E]) Result[U, E] {
+// AndThen chains fallible operations.
+func (r Result[T]) AndThen[U any](f func(T) Result[U]) Result[U] {
 	if r.isErr {
 		var zeroU U
-		return Result[U, E]{err: r.err, isErr: true, value: zeroU}
+		return Result[U]{err: r.err, isErr: true, value: zeroU}
 	}
 	return f(r.value)
 }
 
 // FlatMap is an alias for AndThen.
-func (r Result[T, E]) FlatMap[U any](f func(T) Result[U, E]) Result[U, E] {
+func (r Result[T]) FlatMap[U any](f func(T) Result[U]) Result[U] {
 	return r.AndThen(f)
 }
 
-// Or returns this result if Ok, otherwise returns the other result.
-func (r Result[T, E]) Or(other Result[T, E]) Result[T, E] {
+// Or returns this result if Ok, otherwise the other.
+func (r Result[T]) Or(other Result[T]) Result[T] {
 	if r.isErr {
 		return other
 	}
 	return r
 }
 
-// Match calls onOk with the value if this is Ok, otherwise calls onErr.
-// This provides exhaustive, panic-free handling of both success and failure cases.
-func (r Result[T, E]) Match(onOk func(T), onErr func(E)) {
+// Match provides exhaustive handling.
+func (r Result[T]) Match(onOk func(T), onErr func(error)) {
 	if r.isErr {
 		onErr(r.err)
 	} else {
@@ -170,8 +165,8 @@ func (r Result[T, E]) Match(onOk func(T), onErr func(E)) {
 	}
 }
 
-// Fold applies onOk or onErr and returns a value. The most powerful control-flow primitive.
-func (r Result[T, E]) Fold[U any](onOk func(T) U, onErr func(E) U) U {
+// Fold reduces the Result to a single value.
+func (r Result[T]) Fold[U any](onOk func(T) U, onErr func(error) U) U {
 	if r.isErr {
 		return onErr(r.err)
 	}
@@ -179,43 +174,33 @@ func (r Result[T, E]) Fold[U any](onOk func(T) U, onErr func(E) U) U {
 }
 
 // String provides a basic string representation.
-func (r Result[T, E]) String() string {
+func (r Result[T]) String() string {
 	if r.isErr {
 		return fmt.Sprintf("Err(%v)", r.err)
 	}
 	return fmt.Sprintf("Ok(%v)", r.value)
 }
 
-// ToOption converts a successful Result into Some(value) or None on error.
-// This is the common "forget the error" conversion (use MapErr or Match if you want to inspect the error).
-func (r Result[T, E]) ToOption() option.Option[T] {
+// ToOption converts success to Some, error to None.
+func (r Result[T]) ToOption() option.Option[T] {
 	if r.isErr {
 		return option.None[T]()
 	}
 	return option.Some(r.value)
 }
 
-// ErrToOption is a variant that turns the error into an Option when the Result failed.
-func (r Result[T, E]) ErrToOption() option.Option[E] {
-	if r.isErr {
-		return option.Some(r.err)
-	}
-	return option.None[E]()
-}
-
-// FromOption converts an Option into a Result using the supplied error value for None.
-func FromOption[T any, E any](o option.Option[T], errOnNone E) Result[T, E] {
+// FromOption converts an Option into a Result using the given error for None.
+func FromOption[T any](o option.Option[T], errOnNone error) Result[T] {
 	if v, ok := o.Get(); ok {
-		return Ok[T, E](v)
+		return Ok(v)
 	}
-	return Err[T, E](errOnNone)
+	return Err[T](errOnNone)
 }
 
-// --- errors.Is / errors.As support (when E is error) ---
+// --- errors.Is / errors.As support ---
 
-// Error returns the error message for a Result[T, error] that is in the Err state.
-// It allows such a Result value to satisfy the error interface.
-func Error[T any](r Result[T, error]) string {
+// Error makes Result[T] satisfy the error interface when it is in the Err state.
+func (r Result[T]) Error() string {
 	if !r.isErr {
 		return ""
 	}
@@ -225,81 +210,58 @@ func Error[T any](r Result[T, error]) string {
 	return "<nil>"
 }
 
-// AsError returns the underlying error (when the error type is error).
-// This is the recommended helper for errors.Is and errors.As:
-//
-//	if errors.Is(result.AsError(myRes), sentinel) { ... }
-func AsError[T any](r Result[T, error]) error {
+// AsError returns the underlying error (or nil). Useful for `errors.Is` / `errors.As`.
+func (r Result[T]) AsError() error {
 	if r.isErr {
 		return r.err
 	}
 	return nil
 }
 
-// Ok returns the success value as an Option (None on error).
-func (r Result[T, E]) Ok() option.Option[T] {
-	return r.ToOption()
+// Transpose converts Result[Option[T]] into Option[Result[T]].
+func Transpose[T any](r Result[option.Option[T]]) option.Option[Result[T]] {
+	if r.isErr {
+		return option.Some(Err[T](r.err))
+	}
+	inner := r.value
+	if inner.IsNone() {
+		return option.None[Result[T]]()
+	}
+	v := inner.Unwrap()
+	return option.Some(Ok(v))
 }
 
-// Err returns the error value as an Option (None on success).
-func (r Result[T, E]) Err() option.Option[E] {
-	return r.ErrToOption()
-}
+// --- Additional combinators ---
 
-// --- Advanced combinators ---
-
-// And returns the other result if this is Ok, otherwise returns self (propagating the error).
-// Logical AND for Results (keeps the first error).
-func (r Result[T, E]) And[U any](other Result[U, E]) Result[U, E] {
+// And returns the other result if this is Ok (otherwise propagates the error).
+func (r Result[T]) And[U any](other Result[U]) Result[U] {
 	if r.isErr {
 		var zeroU U
-		return Result[U, E]{err: r.err, isErr: true, value: zeroU}
+		return Result[U]{err: r.err, isErr: true, value: zeroU}
 	}
 	return other
 }
 
-// MapOr applies the function on success or returns the default value.
-func (r Result[T, E]) MapOr[U any](defaultValue U, f func(T) U) U {
+// MapOr returns the mapped value or the default.
+func (r Result[T]) MapOr[U any](defaultValue U, f func(T) U) U {
 	if r.isErr {
 		return defaultValue
 	}
 	return f(r.value)
 }
 
-// MapOrElse applies the success mapper or the error handler.
-func (r Result[T, E]) MapOrElse[U any](defaultFn func(E) U, f func(T) U) U {
+// MapOrElse returns the result of the appropriate function.
+func (r Result[T]) MapOrElse[U any](onErr func(error) U, onOk func(T) U) U {
 	if r.isErr {
-		return defaultFn(r.err)
+		return onErr(r.err)
 	}
-	return f(r.value)
+	return onOk(r.value)
 }
 
-// ExpectErr returns the error value or panics with the given message if this is Ok.
-func (r Result[T, E]) ExpectErr(msg string) E {
-	if !r.isErr {
-		panic(fmt.Sprintf("%s: expected Err, got Ok(%v)", msg, r.value))
-	}
-	return r.err
-}
-
-// Flatten converts Result[Result[T, E], E] into Result[T, E].
-func Flatten[T any, E any](r Result[Result[T, E], E]) Result[T, E] {
+// Flatten converts `Result[Result[T]]` into `Result[T]`.
+func Flatten[T any](r Result[Result[T]]) Result[T] {
 	if r.isErr {
-		return Err[T, E](r.err)
+		return Err[T](r.err)
 	}
 	return r.value
-}
-
-// Transpose converts Result[Option[T], E] into Option[Result[T, E]].
-// This is one of the most useful advanced conversions (Rust's transpose).
-func Transpose[T any, E any](r Result[option.Option[T], E]) option.Option[Result[T, E]] {
-	if r.isErr {
-		return option.Some(Err[T, E](r.err))
-	}
-	inner := r.value
-	if inner.IsNone() {
-		return option.None[Result[T, E]]()
-	}
-	v, _ := inner.Get()
-	return option.Some(Ok[T, E](v))
 }
